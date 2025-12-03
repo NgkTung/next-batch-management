@@ -1,0 +1,211 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+//
+// SUPPLIER
+//
+model Supplier {
+  Supplier_ID   Int     @id @map("Supplier_ID")
+  Supplier_Name String  @map("Supplier_Name")
+  Address       String? @map("Address")
+  Phone         String? @map("Phone")
+  Status        String  @default("Active") @map("Status")
+
+  batches Batch[]
+
+  @@map("supplier")
+}
+
+//
+// PRODUCT
+//
+model Product {
+  Product_ID  Int     @id @map("Product_ID")
+  Species     String  @map("Species")
+  Category    String? @map("Category")
+  Description String? @map("Description")
+
+  batches     Batch[]
+  order_items Order_Item[]
+
+  @@map("product")
+}
+
+//
+// BATCH
+//
+model Batch {
+  Batch_ID      Int      @id @map("Batch_ID")
+  Supplier_ID   Int      @map("Supplier_ID")
+  Product_ID    Int      @map("Product_ID")
+  Date_Received DateTime @map("Date_Received")
+  Weight        Decimal  @map("Weight") @db.Decimal(10, 2)
+  Status        String   @default("Pending") @map("Status")
+
+  supplier       Supplier        @relation(fields: [Supplier_ID], references: [Supplier_ID])
+  product        Product         @relation(fields: [Product_ID], references: [Product_ID])
+  qc_inspections QC_Inspection[]
+  inventory      Inventory?
+
+  @@map("batch")
+}
+
+//
+// QC INSPECTION
+//
+model QC_Inspection {
+  QC_ID           Int      @id @map("QC_ID")
+  Batch_ID        Int      @map("Batch_ID")
+  Inspector_ID    Int      @map("Inspector_ID")
+  Moisture        Decimal? @map("Moisture") @db.Decimal(5, 2)
+  Temperature     Decimal? @map("Temperature") @db.Decimal(5, 2)
+  Grade           String?  @map("Grade")
+  Result          String   @map("Result")
+  Inspection_Date DateTime @default(now()) @map("Inspection_Date")
+
+  batch     Batch @relation(fields: [Batch_ID], references: [Batch_ID])
+  inspector User  @relation(fields: [Inspector_ID], references: [User_ID])
+
+  @@map("qc_inspection")
+}
+
+//
+// INVENTORY
+//
+model Inventory {
+  Batch_ID           Int     @id @map("Batch_ID")
+  Available_Quantity Decimal @default(0.00) @map("Available_Quantity") @db.Decimal(10, 2)
+  Location_ID        Int?    @map("Location_ID")
+
+  batch    Batch             @relation(fields: [Batch_ID], references: [Batch_ID])
+  location Storage_Location? @relation(fields: [Location_ID], references: [Location_ID])
+
+  @@map("inventory")
+}
+
+//
+// STORAGE LOCATION
+//
+model Storage_Location {
+  Location_ID   Int      @id @map("Location_ID")
+  Location_Name String   @map("Location_Name")
+  Capacity      Decimal? @map("Capacity") @db.Decimal(10, 2)
+
+  inventories Inventory[]
+
+  @@map("storage_location")
+}
+
+//
+// CUSTOMER
+//
+model Customer {
+  Customer_ID   Int     @id @map("Customer_ID")
+  Customer_Name String  @map("Customer_Name")
+  Country       String? @map("Country")
+  Contact_Info  String? @map("Contact_Info")
+
+  orders Export_Order[]
+
+  @@map("customer")
+}
+
+//
+// EXPORT ORDER
+//
+model Export_Order {
+  Order_ID      Int       @id @map("Order_ID")
+  Customer_ID   Int       @map("Customer_ID")
+  Order_Date    DateTime  @map("Order_Date")
+  Shipping_Date DateTime? @map("Shipping_Date")
+  Status        String    @default("Draft") @map("Status")
+
+  customer  Customer     @relation(fields: [Customer_ID], references: [Customer_ID])
+  items     Order_Item[]
+  shipments Shipment[]
+
+  @@map("export_order")
+}
+
+//
+// ORDER ITEM
+//
+model Order_Item {
+  Order_ID   Int     @map("Order_ID")
+  Product_ID Int     @map("Product_ID")
+  Quantity   Decimal @map("Quantity") @db.Decimal(10, 2)
+  Price      Decimal @map("Price") @db.Decimal(12, 2)
+
+  order   Export_Order @relation(fields: [Order_ID], references: [Order_ID])
+  product Product      @relation(fields: [Product_ID], references: [Product_ID])
+
+  @@id([Order_ID, Product_ID])
+  @@map("order_item")
+}
+
+//
+// SHIPMENT
+//
+model Shipment {
+  Shipment_ID    Int      @id @map("Shipment_ID")
+  Order_ID       Int      @map("Order_ID")
+  Shipment_Date  DateTime @map("Shipment_Date")
+  Carrier        String?  @map("Carrier")
+  Vehicle_Number String?  @map("Vehicle_Number")
+
+  order     Export_Order      @relation(fields: [Order_ID], references: [Order_ID])
+  documents Export_Document[]
+
+  @@map("shipment")
+}
+
+//
+// EXPORT DOCUMENT
+//
+model Export_Document {
+  Document_ID    Int      @id @map("Document_ID")
+  Shipment_ID    Int      @map("Shipment_ID")
+  Document_Type  String   @map("Document_Type")
+  File_Path      String?  @map("File_Path")
+  Generated_Date DateTime @default(now()) @map("Generated_Date")
+
+  shipment Shipment @relation(fields: [Shipment_ID], references: [Shipment_ID])
+
+  @@map("export_document")
+}
+
+//
+// ROLE
+//
+model Role {
+  Role_ID     Int      @id @map("Role_ID")
+  Role_Name   String   @unique @map("Role_Name")
+  Permissions String?  @map("Permissions")
+  Created_At  DateTime @default(now()) @map("Created_At")
+
+  users User[]
+
+  @@map("role")
+}
+
+//
+// USER
+//
+model User {
+  User_ID       Int    @id @map("User_ID")
+  Full_Name     String @map("Full_Name")
+  Role_ID       Int    @map("Role_ID")
+  Email         String @unique @map("Email")
+  Password_Hash String @map("Password_Hash")
+
+  role           Role            @relation(fields: [Role_ID], references: [Role_ID])
+  qc_inspections QC_Inspection[]
+
+  @@map("user")
+}
